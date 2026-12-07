@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: campuscart-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-campuscart}
+      POSTGRES_USER: ${POSTGRES_USER:-campuscart_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campuscart_dev_pass}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - campuscart_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-campuscart_user} -d ${POSTGRES_DB:-campuscart}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  campuscart_pgdata:

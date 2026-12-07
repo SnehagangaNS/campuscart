@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  admin-bootstrap:
+    enabled: ${APP_ADMIN_BOOTSTRAP_ENABLED:true}
+    email: ${APP_ADMIN_EMAIL:admin@campuscart.local}
+    password: ${APP_ADMIN_PASSWORD:Admin@12345}
+    full-name: ${APP_ADMIN_NAME:Campus Cart Admin}
+    student-id: ${APP_ADMIN_STUDENT_ID:ADMIN001}

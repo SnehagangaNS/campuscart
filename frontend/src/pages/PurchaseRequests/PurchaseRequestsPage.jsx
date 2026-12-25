@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from 'lucide-react';
 import {
@@ -9,7 +9,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { CAMPUS_MEETUP_SPOTS } from '../../utils/constants';
-import { extractErrorMessage, formatCurrency, formatDate } from '../../utils/formatters';
+import { extractErrorMessage, formatCurrency, formatDate, formatDateTime, formatRemainingTime } from '../../utils/formatters';
 import { EmptyState, ErrorAlert, LoadingSpinner, StatusBadge } from '../../components/common/UIPrimitives';
 
 export default function PurchaseRequestsPage() {
@@ -21,6 +21,8 @@ export default function PurchaseRequestsPage() {
   const [receivedRequests, setReceivedRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const expiredRefreshRef = useRef(new Set());
 
   // Meetup modal state
   const [meetupModalReq, setMeetupModalReq] = useState(null);
@@ -51,6 +53,27 @@ export default function PurchaseRequestsPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Trigger a single backend sync when any active reservation countdown hits zero
+  useEffect(() => {
+    const allActive = [...sentRequests, ...receivedRequests];
+    const newlyExpired = allActive.find(
+      (req) =>
+        req.status === 'ACCEPTED' &&
+        req.expiresAt &&
+        new Date(req.expiresAt).getTime() <= nowMs &&
+        !expiredRefreshRef.current.has(req.id)
+    );
+    if (newlyExpired) {
+      expiredRefreshRef.current.add(newlyExpired.id);
+      loadAll();
+    }
+  }, [nowMs, sentRequests, receivedRequests, loadAll]);
 
   const handleAction = async (actionFn, id, successMsg) => {
     try {
@@ -158,11 +181,53 @@ export default function PurchaseRequestsPage() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={req.status} />
+                      <StatusBadge
+                        status={
+                          req.status === 'REQUESTED' && req.productStatus === 'RESERVED'
+                            ? 'WAITING'
+                            : req.status
+                        }
+                      />
+                      {req.status === 'REQUESTED' && req.queuePosition && (
+                        <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                          Queue Position: {req.queuePosition}
+                          {req.queueLength > 1 ? ` of ${req.queueLength}` : ''}
+                        </span>
+                      )}
+                      {req.status === 'ACCEPTED' && req.promotedFromQueue && (
+                        <span className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700">
+                          Auto-promoted
+                        </span>
+                      )}
+                      {req.status === 'ACCEPTED' && req.reservationStatus && (
+                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                          RESERVED
+                        </span>
+                      )}
                       <span className="text-xs text-slate-400">
                         Requested on {formatDate(req.createdAt)}
                       </span>
                     </div>
+                    {req.status === 'ACCEPTED' && req.expiresAt && (
+                      <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                        <Clock className="h-3.5 w-3.5 text-amber-700" />
+                        <span className="font-semibold uppercase tracking-wide text-amber-800">
+                          Reservation Expires In
+                        </span>
+                        <span className="font-mono text-sm font-bold tabular-nums text-amber-900">
+                          {formatRemainingTime(req.expiresAt, nowMs)}
+                        </span>
+                        <span className="text-amber-700">
+                          (until {formatDateTime(req.expiresAt)})
+                        </span>
+                      </div>
+                    )}
+                    {req.status === 'EXPIRED' && req.expiresAt && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-orange-700">
+                        <Clock className="h-3.5 w-3.5" />
+                        Reservation expired on {formatDateTime(req.expiresAt)}
+                      </p>
+                    )}
                     <Link
                       to={`/products/${req.productId}`}
                       className="mt-2 block text-lg font-bold text-slate-900 hover:text-teal-700"
@@ -208,19 +273,21 @@ export default function PurchaseRequestsPage() {
                   <div className="flex flex-wrap gap-2">
                     {!isBuyer && req.status === 'REQUESTED' && (
                       <>
-                        <button
-                          onClick={() =>
-                            handleAction(
-                              (id) => purchaseRequestService.accept(id, 'Accepted! Let us arrange a campus meetup.'),
-                              req.id,
-                              'Request accepted and product reserved!'
-                            )
-                          }
-                          className="btn-primary py-2"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Accept
-                        </button>
+                        {req.productStatus === 'AVAILABLE' && req.queuePosition === 1 && (
+                          <button
+                            onClick={() =>
+                              handleAction(
+                                (id) => purchaseRequestService.accept(id, 'Accepted! Let us arrange a campus meetup.'),
+                                req.id,
+                                'Request accepted and product reserved!'
+                              )
+                            }
+                            className="btn-primary py-2"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Accept
+                          </button>
+                        )}
                         <button
                           onClick={() =>
                             handleAction(

@@ -23,15 +23,19 @@ public class PurchaseRequestStateMachine {
         transitions.put(PurchaseRequestStatus.REQUESTED, EnumSet.of(
                 PurchaseRequestStatus.ACCEPTED,
                 PurchaseRequestStatus.REJECTED,
-                PurchaseRequestStatus.CANCELLED
+                PurchaseRequestStatus.CANCELLED,
+                PurchaseRequestStatus.CLOSED
         ));
         transitions.put(PurchaseRequestStatus.ACCEPTED, EnumSet.of(
                 PurchaseRequestStatus.COMPLETED,
-                PurchaseRequestStatus.CANCELLED
+                PurchaseRequestStatus.CANCELLED,
+                PurchaseRequestStatus.EXPIRED
         ));
         transitions.put(PurchaseRequestStatus.REJECTED, EnumSet.noneOf(PurchaseRequestStatus.class));
         transitions.put(PurchaseRequestStatus.CANCELLED, EnumSet.noneOf(PurchaseRequestStatus.class));
         transitions.put(PurchaseRequestStatus.COMPLETED, EnumSet.noneOf(PurchaseRequestStatus.class));
+        transitions.put(PurchaseRequestStatus.EXPIRED, EnumSet.noneOf(PurchaseRequestStatus.class));
+        transitions.put(PurchaseRequestStatus.CLOSED, EnumSet.noneOf(PurchaseRequestStatus.class));
     }
 
     public boolean canTransition(PurchaseRequestStatus current, PurchaseRequestStatus target) {

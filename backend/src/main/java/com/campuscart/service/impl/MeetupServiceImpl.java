@@ -11,8 +11,10 @@ import com.campuscart.repository.MeetupRepository;
 import com.campuscart.repository.PurchaseRequestRepository;
 import com.campuscart.repository.StudentRepository;
 import com.campuscart.service.MeetupService;
+import com.campuscart.service.ReservationExpiryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,51 +26,59 @@ public class MeetupServiceImpl implements MeetupService {
     private final PurchaseRequestRepository purchaseRequestRepository;
     private final StudentRepository studentRepository;
     private final EntityMapper entityMapper;
+    private final ReservationExpiryService expiryService;
+    private final TransactionTemplate transactionTemplate;
 
     public MeetupServiceImpl(
             MeetupRepository meetupRepository,
             PurchaseRequestRepository purchaseRequestRepository,
             StudentRepository studentRepository,
-            EntityMapper entityMapper) {
+            EntityMapper entityMapper,
+            ReservationExpiryService expiryService,
+            TransactionTemplate transactionTemplate) {
         this.meetupRepository = meetupRepository;
         this.purchaseRequestRepository = purchaseRequestRepository;
         this.studentRepository = studentRepository;
         this.entityMapper = entityMapper;
+        this.expiryService = expiryService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
-    @Transactional
     public MeetupDto proposeOrUpdateMeetup(Long studentId, MeetupRequest request) {
-        PurchaseRequest pr = purchaseRequestRepository.findByIdWithDetails(request.getPurchaseRequestId())
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase request not found."));
+        expiryService.expireIfOverdue(request.getPurchaseRequestId());
+        return transactionTemplate.execute(status -> {
+            PurchaseRequest pr = purchaseRequestRepository.findByIdWithDetails(request.getPurchaseRequestId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Purchase request not found."));
 
-        verifyParticipant(pr, studentId);
+            verifyParticipant(pr, studentId);
 
-        if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
-            throw new ConflictException("Meetups can only be arranged for accepted purchase requests.");
-        }
+            if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
+                throw new ConflictException("Meetups can only be arranged for accepted purchase requests.");
+            }
 
-        Student proposer = studentRepository.findById(studentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
+            Student proposer = studentRepository.findById(studentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
 
-        Meetup meetup = meetupRepository.findByPurchaseRequestId(pr.getId())
-                .orElseGet(Meetup::new);
+            Meetup meetup = meetupRepository.findByPurchaseRequestId(pr.getId())
+                    .orElseGet(Meetup::new);
 
-        boolean isUpdate = meetup.getId() != null;
-        meetup.setPurchaseRequest(pr);
-        meetup.setProposedBy(proposer);
-        meetup.setLocation(request.getLocation().trim());
-        meetup.setMeetupDate(request.getMeetupDate());
-        meetup.setMeetupTime(request.getMeetupTime());
-        meetup.setNotes(request.getNotes() != null ? request.getNotes().trim() : null);
+            boolean isUpdate = meetup.getId() != null;
+            meetup.setPurchaseRequest(pr);
+            meetup.setProposedBy(proposer);
+            meetup.setLocation(request.getLocation().trim());
+            meetup.setMeetupDate(request.getMeetupDate());
+            meetup.setMeetupTime(request.getMeetupTime());
+            meetup.setNotes(request.getNotes() != null ? request.getNotes().trim() : null);
 
-        boolean isBuyer = pr.getBuyer().getId().equals(studentId);
-        meetup.setBuyerConfirmed(isBuyer);
-        meetup.setSellerConfirmed(!isBuyer);
-        meetup.setStatus(isUpdate ? MeetupStatus.RESCHEDULED : MeetupStatus.PROPOSED);
+            boolean isBuyer = pr.getBuyer().getId().equals(studentId);
+            meetup.setBuyerConfirmed(isBuyer);
+            meetup.setSellerConfirmed(!isBuyer);
+            meetup.setStatus(isUpdate ? MeetupStatus.RESCHEDULED : MeetupStatus.PROPOSED);
 
-        Meetup saved = meetupRepository.save(meetup);
-        return entityMapper.toMeetupDto(saved);
+            Meetup saved = meetupRepository.save(meetup);
+            return entityMapper.toMeetupDto(saved);
+        });
     }
 
     @Override
@@ -83,57 +93,63 @@ public class MeetupServiceImpl implements MeetupService {
     }
 
     @Override
-    @Transactional
     public MeetupDto updateMeetup(Long studentId, Long meetupId, MeetupRequest request) {
-        Meetup meetup = meetupRepository.findById(meetupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Meetup not found."));
-        PurchaseRequest pr = meetup.getPurchaseRequest();
-        verifyParticipant(pr, studentId);
+        meetupRepository.findPurchaseRequestIdById(meetupId)
+                .ifPresent(expiryService::expireIfOverdue);
+        return transactionTemplate.execute(status -> {
+            Meetup meetup = meetupRepository.findById(meetupId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Meetup not found."));
+            PurchaseRequest pr = meetup.getPurchaseRequest();
+            verifyParticipant(pr, studentId);
 
-        if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
-            throw new ConflictException("Meetup cannot be updated because the purchase request is no longer active.");
-        }
+            if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
+                throw new ConflictException("Meetup cannot be updated because the purchase request is no longer active.");
+            }
 
-        Student proposer = studentRepository.findById(studentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
+            Student proposer = studentRepository.findById(studentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
 
-        meetup.setProposedBy(proposer);
-        meetup.setLocation(request.getLocation().trim());
-        meetup.setMeetupDate(request.getMeetupDate());
-        meetup.setMeetupTime(request.getMeetupTime());
-        meetup.setNotes(request.getNotes() != null ? request.getNotes().trim() : null);
+            meetup.setProposedBy(proposer);
+            meetup.setLocation(request.getLocation().trim());
+            meetup.setMeetupDate(request.getMeetupDate());
+            meetup.setMeetupTime(request.getMeetupTime());
+            meetup.setNotes(request.getNotes() != null ? request.getNotes().trim() : null);
 
-        boolean isBuyer = pr.getBuyer().getId().equals(studentId);
-        meetup.setBuyerConfirmed(isBuyer);
-        meetup.setSellerConfirmed(!isBuyer);
-        meetup.setStatus(MeetupStatus.RESCHEDULED);
+            boolean isBuyer = pr.getBuyer().getId().equals(studentId);
+            meetup.setBuyerConfirmed(isBuyer);
+            meetup.setSellerConfirmed(!isBuyer);
+            meetup.setStatus(MeetupStatus.RESCHEDULED);
 
-        return entityMapper.toMeetupDto(meetupRepository.save(meetup));
+            return entityMapper.toMeetupDto(meetupRepository.save(meetup));
+        });
     }
 
     @Override
-    @Transactional
     public MeetupDto confirmMeetup(Long studentId, Long meetupId) {
-        Meetup meetup = meetupRepository.findById(meetupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Meetup not found."));
-        PurchaseRequest pr = meetup.getPurchaseRequest();
-        verifyParticipant(pr, studentId);
+        meetupRepository.findPurchaseRequestIdById(meetupId)
+                .ifPresent(expiryService::expireIfOverdue);
+        return transactionTemplate.execute(status -> {
+            Meetup meetup = meetupRepository.findById(meetupId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Meetup not found."));
+            PurchaseRequest pr = meetup.getPurchaseRequest();
+            verifyParticipant(pr, studentId);
 
-        if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
-            throw new ConflictException("Meetup cannot be confirmed for a closed purchase request.");
-        }
+            if (pr.getStatus() != PurchaseRequestStatus.ACCEPTED) {
+                throw new ConflictException("Meetup cannot be confirmed for a closed purchase request.");
+            }
 
-        if (pr.getBuyer().getId().equals(studentId)) {
-            meetup.setBuyerConfirmed(true);
-        } else {
-            meetup.setSellerConfirmed(true);
-        }
+            if (pr.getBuyer().getId().equals(studentId)) {
+                meetup.setBuyerConfirmed(true);
+            } else {
+                meetup.setSellerConfirmed(true);
+            }
 
-        if (meetup.isBuyerConfirmed() && meetup.isSellerConfirmed()) {
-            meetup.setStatus(MeetupStatus.CONFIRMED);
-        }
+            if (meetup.isBuyerConfirmed() && meetup.isSellerConfirmed()) {
+                meetup.setStatus(MeetupStatus.CONFIRMED);
+            }
 
-        return entityMapper.toMeetupDto(meetupRepository.save(meetup));
+            return entityMapper.toMeetupDto(meetupRepository.save(meetup));
+        });
     }
 
     private void verifyParticipant(PurchaseRequest pr, Long studentId) {

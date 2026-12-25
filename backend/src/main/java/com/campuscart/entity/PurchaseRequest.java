@@ -1,6 +1,7 @@
 package com.campuscart.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 
 @Entity
 @Table(name = "purchase_requests")
@@ -31,6 +32,18 @@ public class PurchaseRequest extends BaseAuditEntity {
 
     @Column(name = "seller_response_note", length = 500)
     private String sellerResponseNote;
+
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    @Column(name = "expiry_warning_sent_at")
+    private Instant expiryWarningSentAt;
+
+    @Column(name = "promoted_from_queue", nullable = false)
+    private boolean promotedFromQueue = false;
 
     @OneToOne(mappedBy = "purchaseRequest", fetch = FetchType.LAZY)
     private Meetup meetup;
@@ -94,6 +107,38 @@ public class PurchaseRequest extends BaseAuditEntity {
 
     public void setSellerResponseNote(String sellerResponseNote) {
         this.sellerResponseNote = sellerResponseNote;
+    }
+
+    public Instant getAcceptedAt() {
+        return acceptedAt;
+    }
+
+    public void setAcceptedAt(Instant acceptedAt) {
+        this.acceptedAt = acceptedAt;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(Instant expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    public Instant getExpiryWarningSentAt() {
+        return expiryWarningSentAt;
+    }
+
+    public void setExpiryWarningSentAt(Instant expiryWarningSentAt) {
+        this.expiryWarningSentAt = expiryWarningSentAt;
+    }
+
+    public boolean isPromotedFromQueue() {
+        return promotedFromQueue;
+    }
+
+    public void setPromotedFromQueue(boolean promotedFromQueue) {
+        this.promotedFromQueue = promotedFromQueue;
     }
 
     public Meetup getMeetup() {

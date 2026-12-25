@@ -121,7 +121,11 @@ export default function ProductDetailsPage() {
         productId: product.id,
         buyerNote: buyerNote.trim() || undefined,
       });
-      showToast('Purchase request sent to the seller!');
+      showToast(
+        product.status === 'RESERVED'
+          ? 'You have joined the waiting queue!'
+          : 'Purchase request sent to the seller!'
+      );
       navigate('/requests');
     } catch (err) {
       showToast(extractErrorMessage(err), 'error');
@@ -300,8 +304,15 @@ export default function ProductDetailsPage() {
               </div>
             ) : (
               <div className="space-y-3 pt-2">
-                {product.status === 'AVAILABLE' && (
+                {(product.status === 'AVAILABLE' || product.status === 'RESERVED') && (
                   <>
+                    {product.status === 'RESERVED' && (
+                      <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                        This product is currently reserved for another buyer. You can still join the
+                        waiting queue. If the current reservation is cancelled or expires, you may
+                        get your turn.
+                      </p>
+                    )}
                     <textarea
                       rows={2}
                       value={buyerNote}
@@ -315,7 +326,13 @@ export default function ProductDetailsPage() {
                       className="btn-primary w-full py-3"
                     >
                       <ShoppingBag className="h-4 w-4" />
-                      {submittingRequest ? 'Sending Request...' : 'Send Purchase Request'}
+                      {submittingRequest
+                        ? product.status === 'RESERVED'
+                          ? 'Joining Queue...'
+                          : 'Sending Request...'
+                        : product.status === 'RESERVED'
+                          ? 'Request Product / Join Queue'
+                          : 'Send Purchase Request'}
                     </button>
                   </>
                 )}

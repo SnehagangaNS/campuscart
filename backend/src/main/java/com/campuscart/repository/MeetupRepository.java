@@ -10,6 +10,9 @@ import java.util.Optional;
 
 public interface MeetupRepository extends JpaRepository<Meetup, Long> {
 
+    @Query("SELECT m.purchaseRequest.id FROM Meetup m WHERE m.id = :id")
+    Optional<Long> findPurchaseRequestIdById(@Param("id") Long id);
+
     Optional<Meetup> findByPurchaseRequestId(Long purchaseRequestId);
 
     @Query("""

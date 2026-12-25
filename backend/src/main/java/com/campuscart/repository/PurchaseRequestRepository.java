@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +64,61 @@ public interface PurchaseRequestRepository extends JpaRepository<PurchaseRequest
 
     List<PurchaseRequest> findByProductIdAndStatusAndIdNot(
             Long productId, PurchaseRequestStatus status, Long excludedId);
+
+    @Query("SELECT pr.product.id FROM PurchaseRequest pr WHERE pr.id = :id")
+    Optional<Long> findProductIdById(@Param("id") Long id);
+
+    List<PurchaseRequest> findByProductIdAndStatusOrderByCreatedAtAscIdAsc(
+            Long productId, PurchaseRequestStatus status);
+
+    Optional<PurchaseRequest> findFirstByProductIdAndStatusOrderByCreatedAtAscIdAsc(
+            Long productId, PurchaseRequestStatus status);
+
+    @Query("""
+            SELECT pr.id FROM PurchaseRequest pr
+            WHERE pr.status = :status
+              AND pr.expiresAt IS NOT NULL
+              AND pr.expiresAt <= :cutoff
+            ORDER BY pr.expiresAt ASC, pr.id ASC
+            """)
+    List<Long> findIdsByStatusAndExpiresAtLessThanEqual(
+            @Param("status") PurchaseRequestStatus status,
+            @Param("cutoff") Instant cutoff);
+
+    @Query("""
+            SELECT pr.id FROM PurchaseRequest pr
+            WHERE pr.status = :status
+              AND pr.expiresAt IS NOT NULL
+              AND pr.expiresAt <= :cutoff
+              AND pr.product.id = :productId
+            """)
+    List<Long> findIdsByProductIdAndStatusAndExpiresAtLessThanEqual(
+            @Param("productId") Long productId,
+            @Param("status") PurchaseRequestStatus status,
+            @Param("cutoff") Instant cutoff);
+
+    @Query("""
+            SELECT pr.id FROM PurchaseRequest pr
+            WHERE pr.status = :status
+              AND pr.expiresAt IS NOT NULL
+              AND pr.expiresAt > :now
+              AND pr.expiresAt <= :warningCutoff
+              AND pr.expiryWarningSentAt IS NULL
+            """)
+    List<Long> findIdsNeedingExpiryWarning(
+            @Param("status") PurchaseRequestStatus status,
+            @Param("now") Instant now,
+            @Param("warningCutoff") Instant warningCutoff);
+
+    @Query("""
+            SELECT pr FROM PurchaseRequest pr
+            WHERE pr.product.id IN :productIds
+              AND pr.status = :status
+            ORDER BY pr.product.id ASC, pr.createdAt ASC, pr.id ASC
+            """)
+    List<PurchaseRequest> findQueueByProductIdsAndStatus(
+            @Param("productIds") Collection<Long> productIds,
+            @Param("status") PurchaseRequestStatus status);
 
     long countByStatus(PurchaseRequestStatus status);
 }

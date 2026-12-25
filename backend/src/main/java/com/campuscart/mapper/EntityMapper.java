@@ -146,6 +146,10 @@ public class EntityMapper {
     }
 
     public PurchaseRequestDto toPurchaseRequestDto(PurchaseRequest pr) {
+        return toPurchaseRequestDto(pr, null, null);
+    }
+
+    public PurchaseRequestDto toPurchaseRequestDto(PurchaseRequest pr, Integer queuePosition, Integer queueLength) {
         PurchaseRequestDto dto = new PurchaseRequestDto();
         dto.setId(pr.getId());
         dto.setProductId(pr.getProduct().getId());
@@ -177,6 +181,12 @@ public class EntityMapper {
         }
 
         dto.setStatus(pr.getStatus());
+        dto.setReservationStatus(deriveReservationStatus(pr));
+        dto.setQueuePosition(queuePosition);
+        dto.setQueueLength(queueLength);
+        dto.setPromotedFromQueue(pr.isPromotedFromQueue());
+        dto.setAcceptedAt(pr.getAcceptedAt());
+        dto.setExpiresAt(pr.getExpiresAt());
         dto.setBuyerNote(pr.getBuyerNote());
         dto.setSellerResponseNote(pr.getSellerResponseNote());
         dto.setMeetup(toMeetupDto(pr.getMeetup()));
@@ -184,6 +194,18 @@ public class EntityMapper {
         dto.setCreatedAt(pr.getCreatedAt());
         dto.setUpdatedAt(pr.getUpdatedAt());
         return dto;
+    }
+
+    private String deriveReservationStatus(PurchaseRequest pr) {
+        return switch (pr.getStatus()) {
+            case ACCEPTED -> "ACTIVE";
+            case REQUESTED -> "WAITING";
+            case EXPIRED -> "EXPIRED";
+            case CANCELLED -> "CANCELLED";
+            case COMPLETED -> "COMPLETED";
+            case CLOSED -> "CLOSED";
+            case REJECTED -> "REJECTED";
+        };
     }
 
     public ReportDto toReportDto(Report report) {

@@ -5,5 +5,7 @@ public enum PurchaseRequestStatus {
     ACCEPTED,
     REJECTED,
     CANCELLED,
-    COMPLETED
+    COMPLETED,
+    EXPIRED,
+    CLOSED
 }

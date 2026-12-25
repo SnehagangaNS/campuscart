@@ -2,6 +2,7 @@ package com.campuscart.dto;
 
 import com.campuscart.entity.PurchaseRequestStatus;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 public class PurchaseRequestDto {
@@ -20,6 +21,12 @@ public class PurchaseRequestDto {
     private String sellerDepartment;
     private String sellerPhone;
     private PurchaseRequestStatus status;
+    private String reservationStatus;
+    private Integer queuePosition;
+    private Integer queueLength;
+    private boolean promotedFromQueue;
+    private Instant acceptedAt;
+    private Instant expiresAt;
     private String buyerNote;
     private String sellerResponseNote;
     private MeetupDto meetup;
@@ -71,6 +78,24 @@ public class PurchaseRequestDto {
 
     public PurchaseRequestStatus getStatus() { return status; }
     public void setStatus(PurchaseRequestStatus status) { this.status = status; }
+
+    public String getReservationStatus() { return reservationStatus; }
+    public void setReservationStatus(String reservationStatus) { this.reservationStatus = reservationStatus; }
+
+    public Integer getQueuePosition() { return queuePosition; }
+    public void setQueuePosition(Integer queuePosition) { this.queuePosition = queuePosition; }
+
+    public Integer getQueueLength() { return queueLength; }
+    public void setQueueLength(Integer queueLength) { this.queueLength = queueLength; }
+
+    public boolean isPromotedFromQueue() { return promotedFromQueue; }
+    public void setPromotedFromQueue(boolean promotedFromQueue) { this.promotedFromQueue = promotedFromQueue; }
+
+    public Instant getAcceptedAt() { return acceptedAt; }
+    public void setAcceptedAt(Instant acceptedAt) { this.acceptedAt = acceptedAt; }
+
+    public Instant getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
 
     public String getBuyerNote() { return buyerNote; }
     public void setBuyerNote(String buyerNote) { this.buyerNote = buyerNote; }

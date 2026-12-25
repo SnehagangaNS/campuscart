@@ -13,6 +13,7 @@ public class AppProperties {
     private Upload upload = new Upload();
     private Cors cors = new Cors();
     private AdminBootstrap adminBootstrap = new AdminBootstrap();
+    private Reservation reservation = new Reservation();
 
     public Campus getCampus() {
         return campus;
@@ -52,6 +53,14 @@ public class AppProperties {
 
     public void setAdminBootstrap(AdminBootstrap adminBootstrap) {
         this.adminBootstrap = adminBootstrap;
+    }
+
+    public Reservation getReservation() {
+        return reservation;
+    }
+
+    public void setReservation(Reservation reservation) {
+        this.reservation = reservation;
     }
 
     public static class Campus {
@@ -192,6 +201,36 @@ public class AppProperties {
 
         public void setStudentId(String studentId) {
             this.studentId = studentId;
+        }
+    }
+
+    public static class Reservation {
+        private long durationHours = 48L;
+        private long warningHours = 6L;
+        private long expiryCheckIntervalMs = 60000L;
+
+        public long getDurationHours() {
+            return durationHours;
+        }
+
+        public void setDurationHours(long durationHours) {
+            this.durationHours = durationHours;
+        }
+
+        public long getWarningHours() {
+            return warningHours;
+        }
+
+        public void setWarningHours(long warningHours) {
+            this.warningHours = warningHours;
+        }
+
+        public long getExpiryCheckIntervalMs() {
+            return expiryCheckIntervalMs;
+        }
+
+        public void setExpiryCheckIntervalMs(long expiryCheckIntervalMs) {
+            this.expiryCheckIntervalMs = expiryCheckIntervalMs;
         }
     }
 }

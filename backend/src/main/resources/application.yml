@@ -8,7 +8,7 @@ spring:
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:campuscart}
     username: ${POSTGRES_USER:campuscart_user}
-    password: ${POSTGRES_PASSWORD:campuscart_dev_pass}
+    password: ${POSTGRES_PASSWORD:CampusCart_DB_2026!Local#82}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
@@ -59,3 +59,8 @@ app:
     password: ${APP_ADMIN_PASSWORD:}
     full-name: ${APP_ADMIN_NAME:Campus Cart Admin}
     student-id: ${APP_ADMIN_STUDENT_ID:ADMIN001}
+
+  reservation:
+    duration-hours: ${APP_RESERVATION_DURATION_HOURS:48}
+    warning-hours: ${APP_RESERVATION_WARNING_HOURS:6}
+    expiry-check-interval-ms: ${APP_RESERVATION_EXPIRY_CHECK_INTERVAL_MS:60000}
